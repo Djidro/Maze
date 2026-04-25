@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Labyrinth Protocol</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto+Mono:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- ===== MAIN MENU ===== -->
+    <div id="mainMenu" class="screen active">
+        <div class="menu-bg"></div>
+        <div class="menu-content">
+            <h1 class="game-title">LABYRINTH<br><span class="protocol">PROTOCOL</span></h1>
+            <div class="menu-buttons">
+                <button id="btnPlay" class="btn-primary">
+                    <span class="btn-icon">▶</span> PLAY
+                </button>
+                <button id="btnLeaderboard" class="btn-secondary">
+                    <span class="btn-icon">🏆</span> LEADERBOARD
+                </button>
+                <button id="btnSettings" class="btn-secondary">
+                    <span class="btn-icon">⚙</span> SETTINGS
+                </button>
+                <button id="btnHowToPlay" class="btn-secondary">
+                    <span class="btn-icon">?</span> HOW TO PLAY
+                </button>
+            </div>
+            <p class="version">v2.0 — Pure JavaScript</p>
+        </div>
+    </div>
+
+    <!-- ===== LEVEL SELECT ===== -->
+    <div id="levelSelect" class="screen">
+        <div class="screen-header">
+            <button id="btnBackFromLevels" class="btn-back">← BACK</button>
+            <h2>SELECT LEVEL</h2>
+        </div>
+        <div class="levels-grid" id="levelsGrid"></div>
+        <div class="endless-unlock" id="endlessUnlock">
+            <p>Complete Level 12 to unlock Endless Mode</p>
+        </div>
+    </div>
+
+    <!-- ===== GAMEPLAY HUD ===== -->
+    <div id="gameHUD" class="screen">
+        <div class="hud-top">
+            <div class="hud-left">
+                <button id="btnHint" class="hud-btn hint-btn">
+                    <span class="hud-icon">💡</span>
+                    <span id="hintCount">3</span>
+                </button>
+                <button id="btnTrail" class="hud-btn trail-btn active">
+                    <span class="hud-icon">👣</span>
+                </button>
+            </div>
+            <div class="hud-center">
+                <div class="timer-display" id="timerDisplay">60</div>
+                <div class="level-display" id="levelDisplay">Level 1</div>
+            </div>
+            <div class="hud-right">
+                <div class="score-display" id="scoreDisplay">0000</div>
+                <div class="lives-display" id="livesDisplay">❤❤❤</div>
+                <button id="btnPause" class="hud-btn pause-btn">||</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MOBILE CONTROLS ===== -->
+    <div id="mobileControls" class="mobile-controls">
+        <div class="dpad">
+            <button id="btnUp" class="dpad-btn dpad-up">▲</button>
+            <div class="dpad-middle">
+                <button id="btnLeft" class="dpad-btn dpad-left">◀</button>
+                <div class="dpad-center">●</div>
+                <button id="btnRight" class="dpad-btn dpad-right">▶</button>
+            </div>
+            <button id="btnDown" class="dpad-btn dpad-down">▼</button>
+        </div>
+    </div>
+
+    <!-- ===== PAUSE MENU ===== -->
+    <div id="pauseMenu" class="screen overlay">
+        <div class="overlay-content">
+            <h2>PAUSED</h2>
+            <div class="overlay-buttons">
+                <button id="btnResume" class="btn-primary">RESUME</button>
+                <button id="btnRestart" class="btn-secondary">RESTART</button>
+                <button id="btnSettingsPause" class="btn-secondary">SETTINGS</button>
+                <button id="btnQuit" class="btn-danger">QUIT TO MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== GAME OVER ===== -->
+    <div id="gameOver" class="screen overlay">
+        <div class="overlay-content">
+            <h2 id="goTitle" class="fail-title">PROTOCOL FAILED</h2>
+            <p id="goReason" class="go-reason">Time expired</p>
+            <div class="go-stats">
+                <div class="stat-row">
+                    <span>Score</span>
+                    <span id="goScore">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Time</span>
+                    <span id="goTime">0s</span>
+                </div>
+                <div class="stat-row">
+                    <span>Coins</span>
+                    <span id="goCoins">0/0</span>
+                </div>
+            </div>
+            <div class="overlay-buttons">
+                <button id="btnRetry" class="btn-primary">RETRY</button>
+                <button id="btnMenuFromGO" class="btn-secondary">MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== LEVEL COMPLETE ===== -->
+    <div id="levelComplete" class="screen overlay">
+        <div class="overlay-content">
+            <h2 class="success-title">PROTOCOL COMPLETE</h2>
+            <div class="stars-display" id="starsDisplay">
+                <span class="star" id="star1">⭐</span>
+                <span class="star" id="star2">⭐</span>
+                <span class="star" id="star3">⭐</span>
+            </div>
+            <div class="go-stats">
+                <div class="stat-row">
+                    <span>Score</span>
+                    <span id="lcScore">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Time</span>
+                    <span id="lcTime">0s</span>
+                </div>
+                <div class="stat-row">
+                    <span>Coins</span>
+                    <span id="lcCoins">0/0</span>
+                </div>
+            </div>
+            <div class="overlay-buttons">
+                <button id="btnNextLevel" class="btn-primary">NEXT LEVEL</button>
+                <button id="btnRetryLC" class="btn-secondary">RETRY</button>
+                <button id="btnMenuFromLC" class="btn-secondary">MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== LEADERBOARD ===== -->
+    <div id="leaderboard" class="screen">
+        <div class="screen-header">
+            <button id="btnBackFromLB" class="btn-back">← BACK</button>
+            <h2>GLOBAL RANKINGS</h2>
+        </div>
+        <div class="lb-tabs">
+            <button class="lb-tab active" data-tab="global">GLOBAL</button>
+            <button class="lb-tab" data-tab="local">LOCAL</button>
+        </div>
+        <div class="lb-table-container">
+            <table class="lb-table" id="lbTable">
+                <thead>
+                    <tr><th>RANK</th><th>PLAYER</th><th>LEVEL</th><th>SCORE</th></tr>
+                </thead>
+                <tbody id="lbBody"></tbody>
+            </table>
+        </div>
+        <div class="lb-player-row" id="lbPlayerRow">
+            <span>YOU</span>
+            <span id="lbPlayerRank">—</span>
+            <span id="lbPlayerScore">0</span>
+        </div>
+    </div>
+
+    <!-- ===== SETTINGS ===== -->
+    <div id="settings" class="screen">
+        <div class="screen-header">
+            <button id="btnBackFromSettings" class="btn-back">← BACK</button>
+            <h2>SETTINGS</h2>
+        </div>
+        <div class="settings-content">
+            <div class="setting-row">
+                <span>Sound Effects</span>
+                <button id="toggleSFX" class="toggle active">ON</button>
+            </div>
+            <div class="setting-row">
+                <span>Music</span>
+                <button id="toggleMusic" class="toggle">OFF</button>
+            </div>
+            <div class="setting-row">
+                <span>Vibration</span>
+                <button id="toggleVibration" class="toggle active">ON</button>
+            </div>
+            <div class="setting-row">
+                <span>Show Trail</span>
+                <button id="toggleTrail" class="toggle active">ON</button>
+            </div>
+            <div class="setting-row">
+                <span>Dead-End Warning</span>
+                <button id="toggleDeadEnd" class="toggle active">ON</button>
+            </div>
+            <div class="setting-row">
+                <span>Difficulty</span>
+                <select id="difficultySelect">
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+            <div class="setting-row danger-zone">
+                <button id="btnResetProgress" class="btn-danger">RESET ALL PROGRESS</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== HOW TO PLAY ===== -->
+    <div id="howToPlay" class="screen">
+        <div class="screen-header">
+            <button id="btnBackFromHTP" class="btn-back">← BACK</button>
+            <h2>HOW TO PLAY</h2>
+        </div>
+        <div class="htp-content">
+            <div class="htp-section">
+                <h3>🎯 Objective</h3>
+                <p>Navigate from the <span class="green">green start</span> to the <span class="red">red goal</span> before time runs out.</p>
+            </div>
+            <div class="htp-section">
+                <h3>🕹 Controls</h3>
+                <p><strong>Desktop:</strong> Arrow Keys or WASD to move</p>
+                <p><strong>Mobile:</strong> Use on-screen D-pad or swipe</p>
+                <p><strong>Tilt:</strong> Enable in settings for gyroscope control</p>
+            </div>
+            <div class="htp-section">
+                <h3>⚡ Features</h3>
+                <p><strong>💡 Hints:</strong> Shows correct path briefly (3 per level)</p>
+                <p><strong>👣 Trail:</strong> Toggle to show visited paths</p>
+                <p><strong>🌫 Fog Mode:</strong> Limited visibility — navigate carefully!</p>
+                <p><strong>🧠 Memory Mode:</strong> Maze hidden after 3 seconds</p>
+                <p><strong>👹 Sentinel:</strong> Avoid the chasing enemy!</p>
+            </div>
+            <div class="htp-section">
+                <h3>🏆 Scoring</h3>
+                <p>Complete faster for higher scores. Collect coins for bonus points. Use fewer hints for more stars.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TUTORIAL OVERLAY ===== -->
+    <div id="tutorial" class="screen overlay">
+        <div class="overlay-content tutorial-content">
+            <h3 id="tutorialTitle">Welcome</h3>
+            <p id="tutorialText">Use arrow keys or WASD to move through the maze.</p>
+            <button id="btnTutorialNext" class="btn-primary">GOT IT</button>
+        </div>
+    </div>
+
+    <!-- ===== MEMORY MODE COUNTDOWN ===== -->
+    <div id="memoryCountdown" class="screen overlay">
+        <div class="overlay-content">
+            <h1 id="memoryNumber" class="countdown-number">3</h1>
+            <p>Memorize the maze!</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
