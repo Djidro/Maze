@@ -1,8 +1,3 @@
-/**
- * Labyrinth Protocol - Advanced Maze Game
- * Pure JavaScript implementation with no external dependencies
- */
-
 // ===== AUDIO SYSTEM =====
 class AudioSystem {
     constructor() {
@@ -62,13 +57,10 @@ class AudioSystem {
 // ===== MAZE GENERATOR =====
 class MazeGenerator {
     static generate(size) {
-        // Initialize grid with all walls
-        // Use odd dimensions for proper maze generation
         const rows = size % 2 === 0 ? size + 1 : size;
         const cols = rows;
         const grid = Array(rows).fill(null).map(() => Array(cols).fill(1));
 
-        // DFS carve starting from (1,1)
         const stack = [{ r: 1, c: 1 }];
         grid[1][1] = 0;
         const visited = new Set(['1,1']);
@@ -94,7 +86,6 @@ class MazeGenerator {
                 stack.pop();
             } else {
                 const next = neighbors[Math.floor(Math.random() * neighbors.length)];
-                // Remove wall between
                 grid[current.r + next.dr / 2][current.c + next.dc / 2] = 0;
                 grid[next.r][next.c] = 0;
                 visited.add(`${next.r},${next.c}`);
@@ -102,17 +93,14 @@ class MazeGenerator {
             }
         }
 
-        // Ensure start and end are clear
         grid[1][1] = 0;
         grid[rows - 2][cols - 2] = 0;
 
-        // Remove some random walls to create multiple paths (but keep one main solution)
         const removeCount = Math.floor(rows * cols * 0.02);
         for (let i = 0; i < removeCount; i++) {
             const r = 1 + Math.floor(Math.random() * (rows - 2));
             const c = 1 + Math.floor(Math.random() * (cols - 2));
             if (grid[r][c] === 1) {
-                // Only remove if it doesn't create too large an opening
                 const pathNeighbors = [[-1,0],[1,0],[0,-1],[0,1]].filter(([dr,dc]) => {
                     const nr = r + dr, nc = c + dc;
                     return nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] === 0;
@@ -311,7 +299,7 @@ class GameEngine {
         this.offsetX = 0;
         this.offsetY = 0;
 
-        this.state = 'MENU'; // MENU, LEVEL_SELECT, PLAYING, PAUSED, GAME_OVER, LEVEL_COMPLETE, TUTORIAL
+        this.state = 'MENU';
         this.currentLevel = 1;
         this.grid = [];
         this.rows = 0;
@@ -345,7 +333,7 @@ class GameEngine {
         this.fakeStarts = [];
 
         this.enemyTick = 0;
-        this.enemySpeed = 800; // ms between moves
+        this.enemySpeed = 800;
         this.lastEnemyMove = 0;
         this.lastTime = 0;
         this.elapsedTime = 0;
@@ -363,6 +351,7 @@ class GameEngine {
         this.resize();
         this.bindEvents();
         this.loop(0);
+        this.checkSavedGame();
     }
 
     resize() {
@@ -386,11 +375,10 @@ class GameEngine {
     bindEvents() {
         window.addEventListener('resize', () => this.resize());
 
-        // Keyboard
         document.addEventListener('keydown', (e) => {
             if (this.state !== 'PLAYING') return;
             const key = e.key.toLowerCase();
-            if (['arrowup','w',' '].includes(key) && e.key !== ' ') this.movePlayer(-1, 0);
+            if (['arrowup','w'].includes(key)) this.movePlayer(-1, 0);
             else if (['arrowdown','s'].includes(key)) this.movePlayer(1, 0);
             else if (['arrowleft','a'].includes(key)) this.movePlayer(0, -1);
             else if (['arrowright','d'].includes(key)) this.movePlayer(0, 1);
@@ -399,7 +387,6 @@ class GameEngine {
             else if (key === 't') this.toggleTrail();
         });
 
-        // Touch / Swipe
         this.canvas.addEventListener('touchstart', (e) => {
             if (this.state !== 'PLAYING') return;
             const t = e.touches[0];
@@ -420,14 +407,12 @@ class GameEngine {
             this.swipeStart = null;
         }, { passive: true });
 
-        // Tilt
         window.addEventListener('deviceorientation', (e) => {
             if (!this.tiltEnabled) return;
             this.tiltBeta = e.beta || 0;
             this.tiltGamma = e.gamma || 0;
         });
 
-        // UI Buttons
         document.getElementById('btnPlay').addEventListener('click', () => this.showScreen('LEVEL_SELECT'));
         document.getElementById('btnLeaderboard').addEventListener('click', () => this.showLeaderboard());
         document.getElementById('btnSettings').addEventListener('click', () => this.showScreen('SETTINGS'));
@@ -451,7 +436,6 @@ class GameEngine {
         document.getElementById('btnTrail').addEventListener('click', () => this.toggleTrail());
         document.getElementById('btnTutorialNext').addEventListener('click', () => this.dismissTutorial());
 
-        // Mobile D-pad
         const dpadMap = {
             'btnUp': [-1, 0], 'btnDown': [1, 0],
             'btnLeft': [0, -1], 'btnRight': [0, 1]
@@ -461,16 +445,15 @@ class GameEngine {
             if (btn) {
                 btn.addEventListener('touchstart', (e) => {
                     e.preventDefault();
-                    this.movePlayer(dr, dc);
+                    if (this.state === 'PLAYING') this.movePlayer(dr, dc);
                 });
                 btn.addEventListener('mousedown', (e) => {
                     e.preventDefault();
-                    this.movePlayer(dr, dc);
+                    if (this.state === 'PLAYING') this.movePlayer(dr, dc);
                 });
             }
         }
 
-        // Settings toggles
         this.bindToggle('toggleSFX', (val) => { this.audio.enabled = val; this.settings.sfx = val; this.saveSettings(); });
         this.bindToggle('toggleMusic', (val) => { this.audio.musicEnabled = val; this.settings.music = val; this.saveSettings(); });
         this.bindToggle('toggleVibration', (val) => { this.vibration = val; this.settings.vibration = val; this.saveSettings(); });
@@ -486,13 +469,13 @@ class GameEngine {
             if (confirm('Reset all progress? This cannot be undone.')) {
                 this.progress = { levels: {}, highestLevel: 1, endlessUnlocked: false };
                 this.leaderboard = [];
+                this.clearGameState();
                 this.saveProgress();
                 this.saveLeaderboard();
                 this.buildLevelSelect();
             }
         });
 
-        // Leaderboard tabs
         document.querySelectorAll('.lb-tab').forEach(tab => {
             tab.addEventListener('click', () => {
                 document.querySelectorAll('.lb-tab').forEach(t => t.classList.remove('active'));
@@ -501,9 +484,12 @@ class GameEngine {
             });
         });
 
-        // Init audio on first interaction
         document.addEventListener('click', () => this.audio.init(), { once: true });
         document.addEventListener('touchstart', () => this.audio.init(), { once: true });
+
+        window.addEventListener('beforeunload', () => {
+            this.saveGameState();
+        });
     }
 
     bindToggle(id, callback) {
@@ -535,6 +521,104 @@ class GameEngine {
             const saved = JSON.parse(localStorage.getItem('lp_progress'));
             return { ...defaults, ...saved };
         } catch { return defaults; }
+    }
+
+    saveGameState() {
+        if (this.state !== 'PLAYING' && this.state !== 'PAUSED') return;
+        
+        const state = {
+            level: this.currentLevel,
+            grid: this.grid,
+            rows: this.rows,
+            cols: this.cols,
+            player: { r: this.player.targetR, c: this.player.targetC },
+            enemy: this.enemy ? { r: this.enemy.r, c: this.enemy.c } : null,
+            coins: this.coins.map(c => ({ ...c })),
+            traps: this.traps.map(t => ({ ...t })),
+            trail: this.trail.map(t => ({ ...t })),
+            timer: this.timer,
+            maxTime: this.maxTime,
+            score: this.score,
+            lives: this.lives,
+            hints: this.hints,
+            coinsCollected: this.coinsCollected,
+            totalCoins: this.totalCoins,
+            elapsedTime: this.elapsedTime,
+            fogMode: this.fogMode,
+            fogRadius: this.fogRadius,
+            memoryMode: this.memoryMode,
+            memoryPhase: this.memoryPhase,
+            multiEntry: this.multiEntry,
+            fakeStarts: this.fakeStarts.map(f => ({ ...f })),
+            enemySpeed: this.enemySpeed,
+            solutionPath: this.solutionPath.map(p => ({ ...p })),
+            showTrail: this.showTrail,
+            savedAt: Date.now()
+        };
+        
+        localStorage.setItem('lp_gameState', JSON.stringify(state));
+    }
+
+    loadGameState() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('lp_gameState'));
+            if (!saved) return false;
+            return saved;
+        } catch { return false; }
+    }
+
+    clearGameState() {
+        localStorage.removeItem('lp_gameState');
+    }
+
+    checkSavedGame() {
+        const savedState = this.loadGameState();
+        if (!savedState) return;
+        
+        const hoursSinceSave = (Date.now() - savedState.savedAt) / (1000 * 60 * 60);
+        if (hoursSinceSave > 24) { this.clearGameState(); return; }
+        
+        const resume = confirm(
+            'You have a saved game on Level ' + savedState.level + '.\n' +
+            'Score: ' + savedState.score + ' | Time left: ' + Math.ceil(savedState.timer) + 's\n\n' +
+            'Do you want to resume?'
+        );
+        
+        if (resume) {
+            this.currentLevel = savedState.level;
+            this.grid = savedState.grid;
+            this.rows = savedState.rows;
+            this.cols = savedState.cols;
+            this.player = { r: savedState.player.r, c: savedState.player.c, x: savedState.player.c, y: savedState.player.r, targetR: savedState.player.r, targetC: savedState.player.c };
+            this.enemy = savedState.enemy ? { r: savedState.enemy.r, c: savedState.enemy.c, x: savedState.enemy.c, y: savedState.enemy.r } : null;
+            this.coins = savedState.coins;
+            this.traps = savedState.traps;
+            this.trail = savedState.trail;
+            this.timer = savedState.timer;
+            this.maxTime = savedState.maxTime;
+            this.score = savedState.score;
+            this.lives = savedState.lives;
+            this.hints = savedState.hints;
+            this.coinsCollected = savedState.coinsCollected;
+            this.totalCoins = savedState.totalCoins;
+            this.elapsedTime = savedState.elapsedTime;
+            this.fogMode = savedState.fogMode;
+            this.fogRadius = savedState.fogRadius;
+            this.memoryMode = savedState.memoryMode;
+            this.memoryPhase = savedState.memoryPhase;
+            this.multiEntry = savedState.multiEntry;
+            this.fakeStarts = savedState.fakeStarts;
+            this.enemySpeed = savedState.enemySpeed;
+            this.solutionPath = savedState.solutionPath;
+            this.showTrail = savedState.showTrail;
+            this.hintPath = [];
+            this.hintTimer = 0;
+            this.calculateLayout();
+            this.updateHUD();
+            this.showScreen('PLAYING');
+        } else {
+            this.clearGameState();
+        }
     }
 
     saveProgress() {
@@ -570,7 +654,6 @@ class GameEngine {
                 break;
             case 'SETTINGS':
                 document.getElementById('settings').classList.add('active');
-                // Don't hide pause menu if we're in pause state - it stays behind
                 if (prevState === 'PAUSED') {
                     document.getElementById('pauseMenu').classList.add('active');
                     document.getElementById('gameHUD').classList.add('active');
@@ -610,7 +693,6 @@ class GameEngine {
 
     goBackFromSettings() {
         if (this.state === 'SETTINGS') {
-            // Check if we came from pause menu
             const pauseOverlay = document.getElementById('pauseMenu');
             if (pauseOverlay && pauseOverlay.classList.contains('active')) {
                 this.state = 'PAUSED';
@@ -659,7 +741,6 @@ class GameEngine {
             grid.appendChild(btn);
         }
 
-        // Endless mode
         const endlessEl = document.getElementById('endlessUnlock');
         if (this.progress.endlessUnlocked) {
             endlessEl.innerHTML = '<button id="btnEndless" class="btn-primary" style="min-width:200px;">▶ ENDLESS MODE</button>';
@@ -677,7 +758,7 @@ class GameEngine {
             5: { size: 21, enemy: false, traps: 0, time: 50, mode: 'multi', coins: 5 },
             6: { size: 21, enemy: false, traps: 5, time: 35, mode: 'standard', coins: 5 },
             7: { size: 25, enemy: true, enemySpeed: 400, traps: 3, time: 45, mode: 'standard', coins: 6 },
-            8: { size: 17, enemy: false, traps: 2, time: 30, mode: 'memory', coins: 4 },
+            8: { size: 17, enemy: false, traps: 2, time: 30, mode: 'standard', coins: 4 },
             9: { size: 25, enemy: true, enemySpeed: 500, traps: 8, time: 60, mode: 'fog', fogRadius: 3, coins: 6 },
             10: { size: 31, enemy: false, traps: 10, time: 90, mode: 'standard', coins: 8 },
             11: { size: 31, enemy: true, enemySpeed: 400, traps: 5, time: 60, mode: 'standard', coins: 8 },
@@ -720,6 +801,8 @@ class GameEngine {
     }
 
     initGame(data) {
+        this.saveGameState();
+        
         const diff = this.settings.difficulty;
         let size = data.size;
         if (diff === 'easy') size = Math.max(11, size - 6);
@@ -756,27 +839,21 @@ class GameEngine {
         this.enemySpeed = data.enemySpeed || 600;
         this.lastEnemyMove = 0;
 
-        // Generate solution path
         this.solutionPath = MazeGenerator.findPath(this.grid, { r: 1, c: 1 }, { r: this.rows - 2, c: this.cols - 2 });
 
-        // Place coins
         this.coins = MazeGenerator.placeCoins(this.grid, data.coins || 3);
         this.totalCoins = this.coins.length;
 
-        // Place traps
         if (data.traps > 0) {
             this.traps = MazeGenerator.placeTraps(this.grid, data.traps, this.solutionPath);
         }
 
-        // Setup enemy
         if (data.enemy) {
-            // Place enemy away from start
             const er = this.rows - 3;
             const ec = this.cols - 3;
             this.enemy = { r: er, c: ec, x: ec, y: er };
         }
 
-        // Multi-entry: add fake starts
         if (this.multiEntry) {
             const edges = [];
             for (let r = 1; r < this.rows - 1; r++) {
@@ -787,9 +864,7 @@ class GameEngine {
                 if (this.grid[1][c] === 0) edges.push({ r: 1, c });
                 if (this.grid[this.rows - 2][c] === 0) edges.push({ r: this.rows - 2, c });
             }
-            // Filter out the real start and goal
             const valid = edges.filter(e => !(e.r === 1 && e.c === 1) && !(e.r === this.rows - 2 && e.c === this.cols - 2));
-            // Pick 3 random fake starts
             for (let i = 0; i < 3 && valid.length > 0; i++) {
                 const idx = Math.floor(Math.random() * valid.length);
                 this.fakeStarts.push(valid.splice(idx, 1)[0]);
@@ -798,8 +873,7 @@ class GameEngine {
 
         this.calculateLayout();
         this.updateHUD();
-
-        // Memory mode countdown - will be started after tutorial
+        setTimeout(() => this.saveGameState(), 500);
     }
 
     startMemoryPhase() {
@@ -840,15 +914,13 @@ class GameEngine {
 
     movePlayer(dr, dc) {
         if (this.state !== 'PLAYING') return;
-        if (this.memoryPhase) return; // Wait for memory phase
+        if (this.memoryPhase) return;
 
         const nr = this.player.targetR + dr;
         const nc = this.player.targetC + dc;
 
-        // Check bounds
         if (nr < 0 || nr >= this.rows || nc < 0 || nc >= this.cols) return;
 
-        // Check wall
         if (this.grid[nr][nc] === 1) {
             this.audio.play('wall');
             this.shake.trigger(2, 10);
@@ -860,12 +932,11 @@ class GameEngine {
         this.player.targetC = nc;
         this.audio.play('move');
 
-        // Add to trail
         if (!this.trail.find(t => t.r === nr && t.c === nc)) {
             this.trail.push({ r: nr, c: nc });
+            this.saveGameState();
         }
 
-        // Check coin
         const coin = this.coins.find(c => !c.collected && c.r === nr && c.c === nc);
         if (coin) {
             coin.collected = true;
@@ -875,22 +946,20 @@ class GameEngine {
             const px = this.offsetX + nc * this.cellSize + this.cellSize / 2;
             const py = this.offsetY + nr * this.cellSize + this.cellSize / 2;
             this.particles.emit(px, py, '#FFD700', 10, 4);
+            this.saveGameState();
         }
 
-        // Check trap
         const trap = this.traps.find(t => t.r === nr && t.c === nc);
         if (trap) {
             this.hitTrap();
             return;
         }
 
-        // Check enemy collision
         if (this.enemy && this.enemy.r === nr && this.enemy.c === nc) {
             this.caughtByEnemy();
             return;
         }
 
-        // Check dead end
         if (this.deadEndWarning) {
             let wallCount = 0;
             for (const [ddr, ddc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
@@ -906,7 +975,6 @@ class GameEngine {
             }
         }
 
-        // Check win
         if (nr === this.rows - 2 && nc === this.cols - 2) {
             this.winLevel();
         }
@@ -921,12 +989,12 @@ class GameEngine {
         if (this.lives <= 0) {
             this.gameOver('Killed by trap');
         } else {
-            // Respawn at start
             this.player.targetR = 1;
             this.player.targetC = 1;
             this.trail = [{ r: 1, c: 1 }];
         }
         this.updateHUD();
+        this.saveGameState();
     }
 
     caughtByEnemy() {
@@ -941,13 +1009,13 @@ class GameEngine {
             this.player.targetR = 1;
             this.player.targetC = 1;
             this.trail = [{ r: 1, c: 1 }];
-            // Reset enemy position
             this.enemy.r = this.rows - 3;
             this.enemy.c = this.cols - 3;
             this.enemy.x = this.enemy.c;
             this.enemy.y = this.enemy.r;
         }
         this.updateHUD();
+        this.saveGameState();
     }
 
     updateEnemy() {
@@ -957,14 +1025,12 @@ class GameEngine {
         if (now - this.lastEnemyMove < this.enemySpeed) return;
         this.lastEnemyMove = now;
 
-        // A* path to player
         const path = MazeGenerator.findPath(this.grid, this.enemy, this.player);
         if (path.length > 1) {
             const next = path[1];
             this.enemy.r = next.r;
             this.enemy.c = next.c;
 
-            // Check collision after enemy move
             if (this.enemy.r === this.player.targetR && this.enemy.c === this.player.targetC) {
                 this.caughtByEnemy();
             }
@@ -977,10 +1043,10 @@ class GameEngine {
         this.score = Math.max(0, this.score - 100);
         this.audio.play('hint');
 
-        // Show path from current position to goal
         this.hintPath = MazeGenerator.findPath(this.grid, { r: this.player.targetR, c: this.player.targetC }, { r: this.rows - 2, c: this.cols - 2 });
-        this.hintTimer = 180; // 3 seconds at 60fps
+        this.hintTimer = 180;
         this.updateHUD();
+        this.saveGameState();
     }
 
     toggleTrail() {
@@ -990,6 +1056,7 @@ class GameEngine {
 
     togglePause() {
         if (this.state === 'PLAYING') {
+            this.saveGameState();
             this.showScreen('PAUSED');
         } else if (this.state === 'PAUSED') {
             this.showScreen('PLAYING');
@@ -998,10 +1065,10 @@ class GameEngine {
 
     winLevel() {
         this.state = 'LEVEL_COMPLETE';
+        this.clearGameState();
         this.audio.play('win');
         if (this.currentLevel === 0) this.endlessCount++;
 
-        // Calculate stars
         const timeBonus = Math.max(0, Math.floor((this.maxTime - this.elapsedTime) * 10));
         this.score += timeBonus;
         const parTime = this.maxTime * 0.5;
@@ -1009,7 +1076,6 @@ class GameEngine {
         if (this.elapsedTime <= parTime) stars = 2;
         if (this.elapsedTime <= parTime && this.hints === 3 && this.coinsCollected === this.totalCoins) stars = 3;
 
-        // Update progress
         const existing = this.progress.levels[this.currentLevel];
         if (!existing || this.score > existing.score) {
             this.progress.levels[this.currentLevel] = {
@@ -1026,10 +1092,8 @@ class GameEngine {
         }
         this.saveProgress();
 
-        // Update leaderboard
         this.addToLeaderboard(this.score, this.currentLevel);
 
-        // Show screen
         document.getElementById('lcScore').textContent = this.score;
         document.getElementById('lcTime').textContent = this.elapsedTime.toFixed(1) + 's';
         document.getElementById('lcCoins').textContent = `${this.coinsCollected}/${this.totalCoins}`;
@@ -1050,6 +1114,7 @@ class GameEngine {
 
     gameOver(reason) {
         this.state = 'GAME_OVER';
+        this.clearGameState();
         this.audio.play('lose');
 
         document.getElementById('goTitle').textContent = 'PROTOCOL FAILED';
@@ -1078,6 +1143,7 @@ class GameEngine {
     }
 
     quitToMenu() {
+        this.clearGameState();
         this.showScreen('MENU');
     }
 
@@ -1104,7 +1170,6 @@ class GameEngine {
 
         let data = [];
         if (tab === 'global') {
-            // Generate some fake entries + real ones
             const names = ['Neon', 'Cipher', 'Vortex', 'Pulse', 'Glitch', 'Zero', 'Byte', 'Pixel', 'Flux', 'Nova'];
             data = [...this.leaderboard];
             for (let i = 0; i < 10; i++) {
@@ -1131,7 +1196,6 @@ class GameEngine {
             tbody.appendChild(row);
         });
 
-        // Player row
         const playerScore = this.leaderboard.length > 0 ? Math.max(...this.leaderboard.map(e => e.score)) : 0;
         document.getElementById('lbPlayerScore').textContent = playerScore.toLocaleString();
     }
@@ -1151,7 +1215,6 @@ class GameEngine {
     update(dt) {
         if (this.state !== 'PLAYING') return;
 
-        // Timer
         this.elapsedTime += dt;
         this.timer -= dt;
         if (this.timer <= 0) {
@@ -1160,29 +1223,22 @@ class GameEngine {
             return;
         }
 
-        // Score decay
         if (this.score > 0 && Math.floor(this.elapsedTime * 10) % 10 === 0) {
             this.score = Math.max(0, this.score - 1);
         }
 
-        // Player interpolation
         const lerpSpeed = 12 * dt;
         this.player.x += (this.player.targetC - this.player.x) * lerpSpeed;
         this.player.y += (this.player.targetR - this.player.y) * lerpSpeed;
 
-        // Enemy
         this.updateEnemy();
 
-        // Hint timer
         if (this.hintTimer > 0) {
             this.hintTimer--;
             if (this.hintTimer <= 0) this.hintPath = [];
         }
 
-        // Particles
         this.particles.update();
-
-        // Shake
         this.shake.update();
 
         this.updateHUD();
@@ -1193,13 +1249,11 @@ class GameEngine {
         const W = this.canvas.width;
         const H = this.canvas.height;
 
-        // Clear
         ctx.fillStyle = '#0F0F1A';
         ctx.fillRect(0, 0, W, H);
 
-        if (this.state === 'MENU') return; // Menu is HTML overlay
+        if (this.state === 'MENU') return;
 
-        // Apply screen shake
         const shake = this.shake.getOffset();
         ctx.save();
         ctx.translate(shake.x, shake.y);
@@ -1208,45 +1262,36 @@ class GameEngine {
         const ox = this.offsetX;
         const oy = this.offsetY;
 
-        // Draw grid
         for (let r = 0; r < this.rows; r++) {
             for (let c = 0; c < this.cols; c++) {
                 const x = ox + c * cs;
                 const y = oy + r * cs;
 
-                // Check fog
                 if (this.fogMode && this.state === 'PLAYING') {
                     const dist = Math.abs(r - this.player.targetR) + Math.abs(c - this.player.targetC);
                     if (dist > this.fogRadius) continue;
                 }
 
-                // Memory mode: hide everything after countdown
                 if (this.memoryPhase && this.state === 'PLAYING') {
-                    // Only show visited cells
                     const visited = this.trail.find(t => t.r === r && t.c === c);
                     if (!visited) continue;
                 }
 
                 if (this.grid[r][c] === 1) {
-                    // Wall
                     ctx.fillStyle = '#2A2A40';
                     ctx.fillRect(x, y, cs + 0.5, cs + 0.5);
-                    // Bevel
                     ctx.fillStyle = '#3A3A50';
                     ctx.fillRect(x, y, cs + 0.5, 2);
                     ctx.fillRect(x, y, 2, cs + 0.5);
                 } else {
-                    // Path
                     ctx.fillStyle = '#0F0F1A';
                     ctx.fillRect(x, y, cs + 0.5, cs + 0.5);
 
-                    // Trail
                     if (this.showTrail && this.trail.find(t => t.r === r && t.c === c)) {
                         ctx.fillStyle = 'rgba(0, 255, 136, 0.15)';
                         ctx.fillRect(x, y, cs + 0.5, cs + 0.5);
                     }
 
-                    // Hint path
                     if (this.hintPath.find(p => p.r === r && p.c === c)) {
                         const alpha = 0.3 + 0.4 * (this.hintTimer / 180);
                         ctx.fillStyle = `rgba(0, 255, 136, ${alpha})`;
@@ -1256,7 +1301,6 @@ class GameEngine {
             }
         }
 
-        // Draw start
         if (!this.memoryPhase || this.trail.find(t => t.r === 1 && t.c === 1)) {
             ctx.fillStyle = '#00FF88';
             ctx.shadowColor = '#00FF88';
@@ -1265,7 +1309,6 @@ class GameEngine {
             ctx.shadowBlur = 0;
         }
 
-        // Draw goal
         const goalR = this.rows - 2;
         const goalC = this.cols - 2;
         if (!this.memoryPhase || this.trail.find(t => t.r === goalR && t.c === goalC)) {
@@ -1277,7 +1320,6 @@ class GameEngine {
             ctx.shadowBlur = 0;
         }
 
-        // Draw fake starts (multi-entry)
         for (const fs of this.fakeStarts) {
             if (!this.memoryPhase || this.trail.find(t => t.r === fs.r && t.c === fs.c)) {
                 ctx.fillStyle = '#00FF88';
@@ -1287,7 +1329,6 @@ class GameEngine {
             }
         }
 
-        // Draw coins
         for (const coin of this.coins) {
             if (coin.collected) continue;
             const visible = !this.fogMode || Math.abs(coin.r - this.player.targetR) + Math.abs(coin.c - this.player.targetC) <= this.fogRadius;
@@ -1307,7 +1348,6 @@ class GameEngine {
             ctx.shadowBlur = 0;
         }
 
-        // Draw traps
         for (const trap of this.traps) {
             const visible = !this.fogMode || Math.abs(trap.r - this.player.targetR) + Math.abs(trap.c - this.player.targetC) <= this.fogRadius;
             const memVisible = !this.memoryPhase || this.trail.find(t => t.r === trap.r && t.c === trap.c);
@@ -1324,7 +1364,6 @@ class GameEngine {
             ctx.stroke();
         }
 
-        // Draw enemy
         if (this.enemy) {
             const visible = !this.fogMode || Math.abs(this.enemy.r - this.player.targetR) + Math.abs(this.enemy.c - this.player.targetC) <= this.fogRadius;
             const memVisible = !this.memoryPhase || this.trail.find(t => t.r === this.enemy.r && t.c === this.enemy.c);
@@ -1352,7 +1391,6 @@ class GameEngine {
             }
         }
 
-        // Draw player
         const px = ox + this.player.x * cs + cs / 2;
         const py = oy + this.player.y * cs + cs / 2;
         const pulse = 1 + 0.05 * Math.sin(Date.now() / 200);
@@ -1368,7 +1406,6 @@ class GameEngine {
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // Particles
         this.particles.draw(ctx);
 
         ctx.restore();
