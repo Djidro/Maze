@@ -749,23 +749,23 @@ class GameEngine {
         }
     }
 
-    getLevelData() {
-        return {
-            1: { size: 11, enemy: false, traps: 0, time: 60, mode: 'standard', coins: 3 },
-            2: { size: 15, enemy: true, enemySpeed: 800, traps: 0, time: 60, mode: 'standard', coins: 4 },
-            3: { size: 15, enemy: true, enemySpeed: 700, traps: 3, time: 50, mode: 'standard', coins: 4 },
-            4: { size: 15, enemy: false, traps: 0, time: 45, mode: 'fog', fogRadius: 2, coins: 3 },
-            5: { size: 21, enemy: false, traps: 0, time: 50, mode: 'multi', coins: 5 },
-            6: { size: 21, enemy: false, traps: 5, time: 35, mode: 'standard', coins: 5 },
-            7: { size: 25, enemy: true, enemySpeed: 400, traps: 3, time: 45, mode: 'standard', coins: 6 },
-            8: { size: 17, enemy: false, traps: 2, time: 30, mode: 'standard', coins: 4 },
-            9: { size: 25, enemy: true, enemySpeed: 500, traps: 8, time: 60, mode: 'fog', fogRadius: 3, coins: 6 },
-            10: { size: 31, enemy: false, traps: 10, time: 90, mode: 'standard', coins: 8 },
-            11: { size: 31, enemy: true, enemySpeed: 400, traps: 5, time: 60, mode: 'standard', coins: 8 },
-            12: { size: 41, enemy: true, enemySpeed: 500, traps: 12, time: 120, mode: 'fog', fogRadius: 4, coins: 10 },
-        };
-    }
-
+    
+getLevelData() {
+    return {
+        1:  { size: 11, enemy: false, traps: 0, time: 90,  mode: 'standard', coins: 3 },
+        2:  { size: 13, enemy: true,  enemySpeed: 1200, traps: 0, time: 90,  mode: 'standard', coins: 4 },
+        3:  { size: 15, enemy: true,  enemySpeed: 1000, traps: 1, time: 90,  mode: 'standard', coins: 4 },
+        4:  { size: 13, enemy: false, traps: 0, time: 90,  mode: 'fog',      fogRadius: 4, coins: 3 },
+        5:  { size: 15, enemy: false, traps: 0, time: 90,  mode: 'multi',     coins: 5 },
+        6:  { size: 17, enemy: false, traps: 2, time: 90,  mode: 'standard', coins: 5 },
+        7:  { size: 19, enemy: true,  enemySpeed: 700,  traps: 2, time: 100, mode: 'standard', coins: 6 },
+        8:  { size: 17, enemy: false, traps: 2, time: 80,  mode: 'standard', coins: 4 },
+        9:  { size: 21, enemy: true,  enemySpeed: 800,  traps: 2, time: 120, mode: 'fog',      fogRadius: 5, coins: 6 },
+        10: { size: 25, enemy: false, traps: 3, time: 130, mode: 'standard', coins: 8 },
+        11: { size: 25, enemy: true,  enemySpeed: 600,  traps: 3, time: 130, mode: 'standard', coins: 8 },
+        12: { size: 31, enemy: true,  enemySpeed: 700,  traps: 3, time: 180, mode: 'fog',      fogRadius: 6, coins: 10 }
+    };
+}
     startLevel(levelNum) {
         this.currentLevel = levelNum;
         const data = this.getLevelData()[levelNum];
@@ -801,80 +801,101 @@ class GameEngine {
     }
 
     initGame(data) {
-        this.saveGameState();
-        
-        const diff = this.settings.difficulty;
-        let size = data.size;
-        if (diff === 'easy') size = Math.max(11, size - 6);
-        else if (diff === 'hard') size = size + 6;
+    this.saveGameState();
+    
+    const diff = this.settings.difficulty;
+    // Maze size stays identical across all difficulties
+    let time = data.time;
+    let enemySpeed = data.enemySpeed || 600;
+    let fogRadius = data.fogRadius || 3;
+    let trapsCount = data.traps || 0;
 
-        const maze = MazeGenerator.generate(size);
-        this.grid = maze.grid;
-        this.rows = maze.rows;
-        this.cols = maze.cols;
-
-        this.player = { r: 1, c: 1, x: 1, y: 1, targetR: 1, targetC: 1 };
-        this.enemy = null;
-        this.coins = [];
-        this.traps = [];
-        this.trail = [{ r: 1, c: 1 }];
-        this.hintPath = [];
-        this.hintTimer = 0;
-
-        this.timer = data.time;
-        this.maxTime = data.time;
-        this.score = 1000;
-        this.lives = 3;
-        this.hints = 3;
-        this.coinsCollected = 0;
-        this.elapsedTime = 0;
-
-        this.fogMode = data.mode === 'fog';
-        this.fogRadius = data.fogRadius || 3;
-        this.memoryMode = data.mode === 'memory';
-        this.memoryPhase = false;
-        this.multiEntry = data.mode === 'multi';
-        this.fakeStarts = [];
-
-        this.enemySpeed = data.enemySpeed || 600;
-        this.lastEnemyMove = 0;
-
-        this.solutionPath = MazeGenerator.findPath(this.grid, { r: 1, c: 1 }, { r: this.rows - 2, c: this.cols - 2 });
-
-        this.coins = MazeGenerator.placeCoins(this.grid, data.coins || 3);
-        this.totalCoins = this.coins.length;
-
-        if (data.traps > 0) {
-            this.traps = MazeGenerator.placeTraps(this.grid, data.traps, this.solutionPath);
-        }
-
-        if (data.enemy) {
-            const er = this.rows - 3;
-            const ec = this.cols - 3;
-            this.enemy = { r: er, c: ec, x: ec, y: er };
-        }
-
-        if (this.multiEntry) {
-            const edges = [];
-            for (let r = 1; r < this.rows - 1; r++) {
-                if (this.grid[r][1] === 0) edges.push({ r, c: 1 });
-                if (this.grid[r][this.cols - 2] === 0) edges.push({ r, c: this.cols - 2 });
-            }
-            for (let c = 1; c < this.cols - 1; c++) {
-                if (this.grid[1][c] === 0) edges.push({ r: 1, c });
-                if (this.grid[this.rows - 2][c] === 0) edges.push({ r: this.rows - 2, c });
-            }
-            const valid = edges.filter(e => !(e.r === 1 && e.c === 1) && !(e.r === this.rows - 2 && e.c === this.cols - 2));
-            for (let i = 0; i < 3 && valid.length > 0; i++) {
-                const idx = Math.floor(Math.random() * valid.length);
-                this.fakeStarts.push(valid.splice(idx, 1)[0]);
-            }
-        }
-
-        this.calculateLayout();
-        this.updateHUD();
-        setTimeout(() => this.saveGameState(), 500);
+    // ---- Difficulty scaling (no size change) ----
+    if (diff === 'easy') {
+        time = Math.floor(time * 1.5);          // 50% more time
+        enemySpeed = Math.floor(enemySpeed * 1.5); // slower enemy
+        fogRadius += 2;                         // wider visibility
+        trapsCount = Math.max(0, trapsCount - 2);
+    } else if (diff === 'hard') {
+        time = Math.floor(time * 0.85);         // 15% less time (instead of 25%)
+        enemySpeed = Math.floor(enemySpeed * 0.7); // faster enemy
+        fogRadius = Math.max(1, fogRadius - 1);    // narrower visibility
+        trapsCount += 2;                        // more traps
     }
+
+    const size = data.size;                     // always use the level's original size
+    const maze = MazeGenerator.generate(size);
+    this.grid = maze.grid;
+    this.rows = maze.rows;
+    this.cols = maze.cols;
+
+    this.player = { r: 1, c: 1, x: 1, y: 1, targetR: 1, targetC: 1 };
+    this.enemy = null;
+    this.coins = [];
+    this.traps = [];
+    this.trail = [{ r: 1, c: 1 }];
+    this.hintPath = [];
+    this.hintTimer = 0;
+
+    this.timer = time;
+    this.maxTime = time;
+    this.score = Math.floor(1000 + time * 2);
+    this.lives = 3;
+    this.hints = 3;
+    this.coinsCollected = 0;
+    this.elapsedTime = 0;
+
+    this.fogMode = data.mode === 'fog';
+    this.fogRadius = fogRadius;
+    this.memoryMode = data.mode === 'memory';
+    this.memoryPhase = false;
+    this.multiEntry = data.mode === 'multi';
+    this.fakeStarts = [];
+
+    this.enemySpeed = enemySpeed;
+    this.lastEnemyMove = 0;
+
+    this.solutionPath = MazeGenerator.findPath(
+        this.grid, { r: 1, c: 1 },
+        { r: this.rows - 2, c: this.cols - 2 }
+    );
+
+    this.coins = MazeGenerator.placeCoins(this.grid, data.coins || 3);
+    this.totalCoins = this.coins.length;
+
+    if (trapsCount > 0) {
+        this.traps = MazeGenerator.placeTraps(this.grid, trapsCount, this.solutionPath);
+    }
+
+    if (data.enemy) {
+        const er = this.rows - 3;
+        const ec = this.cols - 3;
+        this.enemy = { r: er, c: ec, x: ec, y: er };
+    }
+
+    if (this.multiEntry) {
+        const edges = [];
+        for (let r = 1; r < this.rows - 1; r++) {
+            if (this.grid[r][1] === 0) edges.push({ r, c: 1 });
+            if (this.grid[r][this.cols - 2] === 0) edges.push({ r, c: this.cols - 2 });
+        }
+        for (let c = 1; c < this.cols - 1; c++) {
+            if (this.grid[1][c] === 0) edges.push({ r: 1, c });
+            if (this.grid[this.rows - 2][c] === 0) edges.push({ r: this.rows - 2, c });
+        }
+        const valid = edges.filter(e =>
+            !(e.r === 1 && e.c === 1) && !(e.r === this.rows - 2 && e.c === this.cols - 2)
+        );
+        for (let i = 0; i < 3 && valid.length > 0; i++) {
+            const idx = Math.floor(Math.random() * valid.length);
+            this.fakeStarts.push(valid.splice(idx, 1)[0]);
+        }
+    }
+
+    this.calculateLayout();
+    this.updateHUD();
+    setTimeout(() => this.saveGameState(), 500);
+}
 
     startMemoryPhase() {
         let count = 3;
